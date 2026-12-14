@@ -66,10 +66,16 @@ h1{font:600 22px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0}
 .arr b{color:#fff;font-size:18px}
 .nav{display:flex;gap:8px;flex:none}
 .nav button{width:44px;height:44px;border-radius:12px;border:1px solid #4f8e9a;background:none;color:#fff;font-size:22px;line-height:1}
+.alerts{display:grid;gap:8px;margin:14px 0 0}
+.al{background:var(--sun);color:#111;border-radius:14px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.al b{font-size:16px;line-height:1.25}
+.al p{margin:0;font-size:14px;line-height:1.35;grid-column:1}
+.al a{grid-row:1/span 2;grid-column:2;background:#111;color:var(--sun);text-decoration:none;font-weight:700;font-size:15px;border-radius:10px;padding:0 14px;min-height:44px;display:flex;align-items:center;white-space:nowrap}
 </style>
 <header class="band top">
   <div class="wrap">
     <div class="bar"><h1>Tempo</h1><span id="clock" class="num"></span></div>
+    <div class="alerts" id="alerts" aria-live="polite" hidden></div>
     <div class="seg" role="group" aria-label="Direzione">
       <button data-d="uni" aria-pressed="true">Verso l'uni</button>
       <button data-d="casa" aria-pressed="false">Verso casa</button>
@@ -340,6 +346,25 @@ $('#restore').addEventListener('click',ev=>{
  b.textContent='Tocca di nuovo per confermare';
  armed=setTimeout(()=>{armed=null;b.textContent='Ripristina orari dello shortcut'},4000);
 });
+
+// Avvisi di scioperi e deviazioni, scritti in avvisi.json dal controllo serale
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const GG=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dayTxt=s=>{const [y,mo,d]=s.split('-').map(Number);const dt=new Date(y,mo-1,d),t=new Date();if(s===iso(t))return 'Oggi';t.setDate(t.getDate()+1);if(s===iso(t))return 'Domani';return GG[dt.getDay()][0].toUpperCase()+GG[dt.getDay()].slice(1)+' '+d+' '+MESI[mo-1]};
+async function loadAlerts(){
+ try{
+  const r=await fetch('avvisi.json?x='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const a=await r.json();if(!Array.isArray(a))return;
+  const t=iso(new Date());
+  const L=a.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')&&(x.fine||x.data)>=t).sort((p,q)=>p.data<q.data?-1:1);
+  const box=$('#alerts');
+  box.innerHTML=L.map(x=>{const u=/^https?:\/\//.test(x.url||'')?x.url:'';return `<div class="al"><b>${esc(x.titolo)}</b><p>${esc(dayTxt(x.data))}${x.dettagli?' · '+esc(x.dettagli):''}</p>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">Apri avviso</a>`:''}</div>`}).join('');
+  box.hidden=!L.length;
+ }catch(e){}
+}
+loadAlerts();
+const alertTick=setInterval(loadAlerts,15*60*1000);
 
 render();
 const tick=setInterval(()=>{if(edit)hero();else render()},30000);
