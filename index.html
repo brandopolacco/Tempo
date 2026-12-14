@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tempo">
+<meta name="theme-color" content="#0d4f5c">
+<title>Tempo</title>
+<meta name="claude:search" content="A phone-sized timetable app for a daily commute that combines a waterbus and a bus. It shows the next departure with a live countdown, a route timeline with icons, a planner that picks the trip to arrive by a chosen time, and an editable list of every trip. Styled like a transit departure board in deep lagoon blue with yellow accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a20);--ink:light-dark(#10202a,#e4eef1);--mute:light-dark(#5a6b73,#8fa3ab);--line:light-dark(#dce6ea,#1e3742);--card:light-dark(#eef4f6,#11262f);--lag:light-dark(#0d4f5c,#0a3640);--lag2:light-dark(#0a3f4a,#072a32);--hi:light-dark(#0d4f5c,#ffd100);--sun:#ffd100;--bus:light-dark(#1d5fa8,#3b82d4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.band{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+.wrap{max-width:720px;margin:0 auto}
+.num{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--lag);color:#fff;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:26px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:600 22px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0}
+#clock{font-size:20px;color:#cfe3e7}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--lag2);border-radius:12px;padding:4px;margin:16px 0 22px}
+.seg button{border:0;background:none;color:#cfe3e7;min-height:42px;border-radius:9px;font-weight:600}
+.seg button[aria-pressed=true]{background:#fff;color:#0d4f5c}
+.kick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:#cfe3e7;margin:0 0 10px}
+.tag{font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px;background:#ffffff26;color:#fff}
+.lead{font-size:17px;margin:0;color:#e6f1f3}
+.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:2px 0 0}
+.big .num{font-size:clamp(68px,19vw,100px);line-height:.95}
+.when{color:var(--sun);font-weight:700;font-size:19px}
+.tl{position:relative;margin:24px 0 18px}
+.tl ol{list-style:none;display:flex;padding:0;margin:0}
+.nd{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;position:relative;z-index:1}
+.ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--lag2);border:2px solid #4f8e9a;margin-bottom:6px}
+.ic svg{width:24px;height:24px}
+.nd.boat .ic{background:var(--sun);color:#111;border-color:var(--sun)}
+.nd.bus .ic{background:#fff;color:#0d4f5c;border-color:#fff}
+.nd b{font:600 23px/1.05 "Barlow Condensed",Inter,sans-serif}
+.nd small{font-size:13px;color:#cfe3e7}
+.nd b i{font-style:normal;color:var(--sun)}
+.note{margin:6px 0 0;font-size:14px;color:var(--mute)}
+.trk,.fill{position:absolute;top:21px;height:3px;border-radius:2px}
+.trk{background:#3f7d89}
+.fill{background:var(--sun);z-index:1}
+.dot{position:absolute;top:15px;width:15px;height:15px;border-radius:50%;background:var(--sun);border:3px solid var(--lag);transform:translateX(-50%);z-index:2}
+.arr{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #2f6b77;padding-top:14px}
+.arr p{margin:0;color:#e6f1f3}
+.arr b{color:#fff;font-size:18px}
+.nav{display:flex;gap:8px;flex:none}
+.nav button{width:44px;height:44px;border-radius:12px;border:1px solid #4f8e9a;background:none;color:#fff;font-size:22px;line-height:1}
+</style>
+<header class="band top">
+  <div class="wrap">
+    <div class="bar"><h1>Tempo</h1><span id="clock" class="num"></span></div>
+    <div class="seg" role="group" aria-label="Direzione">
+      <button data-d="uni" aria-pressed="true">Verso l'uni</button>
+      <button data-d="casa" aria-pressed="false">Verso casa</button>
+    </div>
+    <div id="hero" aria-live="polite"></div>
+  </div>
+</header>
+
+<style>
+.plan{padding-top:20px}
+.pl{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--card);border-radius:14px;padding:10px 12px 10px 16px}
+.pl label{font-weight:600}
+.pl div{display:flex;gap:8px}
+input[type=time]{font-size:17px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.msg{color:var(--mute);margin:8px 4px 0;font-size:15px}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+</style>
+<section class="band plan" id="plan">
+  <div class="wrap">
+    <div class="pl">
+      <label id="plabel" for="target">Devo essere all'uni entro</label>
+      <div><input type="time" id="target"><button class="btn" id="clr">Annulla</button></div>
+    </div>
+    <p class="msg" id="msg"></p>
+  </div>
+</section>
+
+<style>
+.list{padding-top:14px;padding-bottom:24px}
+.lh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2{font:600 26px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0}
+.lh div{display:flex;gap:8px}
+.rows{list-style:none;padding:0;margin:10px 0 0}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 14px;align-items:center;width:100%;text-align:left;padding:12px 10px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.row.on{background:var(--card);border-radius:12px;border-bottom-color:transparent}
+.row.on .st{color:var(--hi)}
+.row.past{opacity:.42}
+.st{font-size:32px;line-height:1}
+.mid{display:flex;flex-direction:column}
+.to{font-weight:600}
+.legs{font-size:14px;color:var(--mute)}
+.lb{display:inline-block;min-width:24px;padding:0 5px;border-radius:5px;font-weight:700;font-size:13px;text-align:center;line-height:20px}
+.lb.boat{background:var(--sun);color:#111}
+.lb.bus{background:var(--bus);color:#fff}
+.rt{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.rt .tg{font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.rt .tg.w{background:#fff;color:#111;border-color:light-dark(#c9d3d7,#fff)}
+.rt .tg.k{background:#111;color:#fff;border-color:light-dark(#111,#5a6b73)}
+.rt .tg.y{background:var(--sun);color:#111;border-color:var(--sun)}
+.rt small{font-size:13px;color:var(--mute)}
+.er{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:12px;background:var(--card);border-radius:12px;margin-bottom:10px}
+.er label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.er label span{display:flex;gap:6px}
+.er input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);font-size:16px;color:var(--ink);width:100%}
+.er .ln{width:58px;flex:none}
+.del{align-self:end;min-height:44px;border-radius:8px;border:1px solid #d9534f;background:none;color:#d9534f;font-weight:600}
+.addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+</style>
+<section class="band list">
+  <div class="wrap">
+    <div class="lh"><h2>Tutte le corse</h2><div><button class="btn" id="edit">Modifica</button></div></div>
+    <p class="note" id="note" hidden>Dopo la barra: il battello successivo, se il bus arriva in ritardo.</p>
+    <ul class="rows" id="rows"></ul>
+    <div class="addrow"><button class="btn" id="add" hidden>Aggiungi corsa</button><button class="btn" id="restore" hidden>Ripristina orari dello shortcut</button></div>
+  </div>
+</section>
+
+<style>
+.foot{padding-bottom:max(28px,env(safe-area-inset-bottom,0px));color:var(--mute);font-size:14px}
+.foot .wrap{border-top:1px solid var(--line);padding-top:16px}
+.foot p{margin:0}
+</style>
+<footer class="band foot">
+  <div class="wrap">
+    <p>Orari presi dal tuo shortcut. Le modifiche restano salvate su questo telefono.</p>
+  </div>
+</footer>
+
+<script>
+{
+const KEY='bb-orari-2';
+const DEF={uni:[
+ ["HFC","6:40","6","7:22","25A","8:00","9:00"],
+ ["10A","6:40","6","7:22","10A","8:05","9:10"],
+ ["10A","7:20","6","8:02","10A","8:45","9:40"],
+ ["25A","7:50","5.2","8:32","25A","9:10","10:10"],
+ ["10A","8:20","6","9:02","10A","9:40","10:40"],
+ ["25A","8:50","5.2","9:32","25A","10:10","11:10"],
+ ["10A","9:20","6","10:02","10A","10:40","11:40"],
+ ["25A","9:50","5.2","10:32","25A","11:10","12:10"],
+ ["10A","10:20","6","11:02","10A","11:40","12:40"],
+ ["HFC","10:40","6","11:22","25A","12:00","13:10"],
+ ["25A","11:10","5.2","11:52","25","12:30","13:10"],
+ ["25A","11:40","6","12:22","25A","13:05","14:00"],
+ ["10A","12:00","6","12:42","10A","13:25","14:40"]
+],casa:[
+ ["10A","10","13:40","6","14:41","15:15"],
+ ["HFC","25","13:56","6","15:01","15:40"],
+ ["10A","10","14:10","5.1","15:10","15:40"],
+ ["10A","10","14:40","6","15:41","16:15"],
+ ["10A","10","15:10","5.1","16:10","16:40"],
+ ["10A","10","16:10","5.1","17:10","17:40"],
+ ["HFC","25","16:51","6","18:01","18:30"],
+ ["10A","10","17:10","5.1","18:10","18:40"],
+ ["HFC","25","17:56","6","19:01","19:30"],
+ ["10A","10","18:10","5.1","19:10","19:40"],
+ ["10A","10","19:10","5.1","20:10","20:45"],
+ ["10A","10","20:10","5.1","21:10","~21:40"],
+ ["Ultima","25","20:21","5.1","21:30","~22:00"],
+ ["25A","25A","13:51","6","14:41","15:15"],
+ ["25A","25A","14:21","5.1","15:30","16:05"],
+ ["25A","25A","14:51","6","16:01","16:35"],
+ ["25A","25A","15:21","5.1","16:30","17:05"],
+ ["25A","25A","15:51","6","17:01","17:35"],
+ ["25A","25A","18:21","6","19:21","19:55"],
+ ["25A","25A","19:16","6","20:21","20:55"]
+]};
+const mk={
+ uni:r=>({tag:r[0],ap:false,n:[{k:'casa',t:r[1]},{k:'boat',l:r[2],t:r[3]},{k:'bus',l:r[4],t:r[5]},{k:'uni',t:r[6]}]}),
+ casa:r=>({tag:r[0],ap:r[5].startsWith('~'),n:[{k:'bus',l:r[1],t:r[2]},{k:'boat',l:r[3],t:r[4]},{k:'casa',t:r[5].replace('~','')}]})
+};
+const fresh=()=>({uni:DEF.uni.map(mk.uni),casa:DEF.casa.map(mk.casa)});
+const TC={'10A':'w','25A':'k','HFC':'y'};
+const NM={casa:'Casa',uni:'Uni',boat:'Battello',bus:'Bus'};
+const IC={
+ casa:'<path d="M4 11.5 12 5l8 6.5V20h-5v-5h-6v5H4z"/>',
+ uni:'<path d="M3 9.5 12 5l9 4.5M5 10.5v7.5M9.5 10.5v7.5M14.5 10.5v7.5M19 10.5v7.5M3 20h18"/>',
+ boat:'<path d="M3 15h18l-2.5 4h-13zM5.5 15v-4h11l2 4M9 11V8h4v3"/>',
+ bus:'<rect x="5" y="4" width="14" height="13" rx="2.5"/><path d="M5 11h14M8 17v2.5M16 17v2.5"/>'
+};
+const $=s=>document.querySelector(s);
+const m=s=>{const r=/(\d{1,2})[:.](\d{2})/.exec(s||'');return r?+r[1]*60+ +r[2]:NaN};
+const f=n=>{if(isNaN(n))return '--:--';n=((n%1440)+1440)%1440;return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
+const hh=s=>{const n=m(s);return isNaN(n)?'':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
+const dur=n=>n<60?n+' min':Math.floor(n/60)+' h'+(n%60?' '+n%60+' min':'');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${IC[k]}</svg>`;
+// Partenze da Piazzale Roma verso il Lido: linea 6 ai minuti :01 :21 :41 (6:21-20:21), linea 5.1 ai minuti :10 :30 :50 (14:10-22:50)
+const BOATS=[];
+for(let t=6*60+21;t<=20*60+21;t+=20)BOATS.push({l:'6',t});
+for(let t=14*60+10;t<=22*60+50;t+=20)BOATS.push({l:'5.1',t});
+BOATS.sort((a,b)=>a.t-b.t);
+const alt=x=>dir==='casa'&&x.k==='boat'?BOATS.find(b=>b.t>m(x.t))||null:null;
+const altTxt=(x,a)=>a?'/'+(a.l!==x.l?a.l+' ':'')+f(a.t):'';
+
+let data=null;
+try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!data||!Array.isArray(data.uni)||!Array.isArray(data.casa))data=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+const start=t=>m(t.n[0].t),end=t=>m(t.n[t.n.length-1].t);
+const sortAll=()=>{for(const k of ['uni','casa'])data[k].sort((a,b)=>start(a)-start(b))};
+sortAll();
+
+let dir='uni',sel=null,target=null,sim=null,edit=false,manual=false,cur=0,armed=null;
+const real=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const nowM=()=>sim??real();
+const autoDir=()=>{if(!manual)dir=nowM()<12*60+30?'uni':'casa'};
+
+function best(){
+ const L=data[dir],now=nowM();
+ if(target!=null){
+  if(dir==='uni'){let b=-1;L.forEach((t,i)=>{if(end(t)<=target)b=i});return b<0?{i:0,why:'late'}:{i:b,why:'target'}}
+  const i=L.findIndex(t=>start(t)>=target);return i<0?{i:L.length-1,why:'none'}:{i,why:'target'};
+ }
+ const i=L.findIndex(t=>start(t)>=now);
+ return i<0?{i:0,why:'tomorrow'}:{i,why:'next'};
+}
+const pick=()=>sel!=null&&sel<data[dir].length?{i:sel,why:'sel'}:best();
+
+function hero(){
+ const L=data[dir],box=$('#hero');
+ if(!L.length){box.innerHTML='<p class="lead">Nessuna corsa salvata. Aggiungine una dall\'elenco qui sotto.</p>';return}
+ const p=pick(),t=L[p.i],now=nowM(),s=start(t),e=end(t),N=t.n.length;
+ cur=p.i;
+ const kick={next:'Prossima corsa',sel:'Corsa scelta da te',
+  target:dir==='uni'?'Per arrivare entro le '+f(target):'Primo bus dopo le '+f(target),
+  late:'Nessuna corsa arriva entro le '+f(target)+', ecco la prima',
+  none:'Dopo le '+f(target)+' non ci sono corse, ecco l\'ultima',
+  tomorrow:'Per oggi è finita, prima corsa di domani'}[p.why];
+ let when='';
+ if(p.why!=='tomorrow'){const d=s-now;when=d>0?'tra '+dur(d):d===0?'adesso':now<e?'in viaggio':'già partita'}
+ let prog='';
+ if(p.why!=='tomorrow'&&now>=s&&now<e){
+  const ts=t.n.map(x=>m(x.t));let j=0;while(j<N-2&&now>=ts[j+1])j++;
+  const fr=(j+Math.min(1,(now-ts[j])/Math.max(1,ts[j+1]-ts[j])))/(N-1),w=100-100/N;
+  prog=`<span class="fill" style="left:${50/N}%;width:${fr*w}%"></span><span class="dot" style="left:${50/N+fr*w}%"></span>`;
+ }
+ const nodes=t.n.map((x,j)=>`<li class="nd ${x.k}"><span class="ic">${ico(x.k)}</span><b>${t.ap&&j===N-1?'~':''}${f(m(x.t))}${alt(x)?`<i>/${f(alt(x).t)}</i>`:''}</b><small>${NM[x.k]}${x.l!=null?' '+esc(x.l):''}${alt(x)&&alt(x).l!==x.l?'/'+alt(x).l:''}</small></li>`).join('');
+ box.innerHTML=`<p class="kick">${t.tag?`<span class="tag">${esc(t.tag)}</span>`:''}${esc(kick)}</p>
+  <p class="lead">${dir==='uni'?'Esci di casa alle':'Prendi il bus delle'}</p>
+  <div class="big"><span class="num">${f(s)}</span><span class="when">${when}</span></div>
+  <div class="tl"><span class="trk" style="left:${50/N}%;right:${50/N}%"></span>${prog}<ol>${nodes}</ol></div>
+  <div class="arr"><p>Arrivo ${dir==='uni'?'all\'uni':'a casa'} <b>${t.ap?'circa ':''}${f(e)}</b><br>${dur(e-s)} di viaggio</p>
+   <div class="nav"><button id="prev" aria-label="Corsa precedente" ${p.i<=0?'disabled':''}>&lsaquo;</button><button id="next" aria-label="Corsa successiva" ${p.i>=L.length-1?'disabled':''}>&rsaquo;</button></div></div>`;
+}
+
+function plan(){
+ $('#plan').hidden=dir!=='uni';
+ const msg=$('#msg');
+ if(target==null){msg.textContent=dir==='uni'?'Metti l\'ora di inizio lezione e ti dico quando uscire.':'Metti quando finisci e ti dico il primo bus utile.';return}
+ const b=best(),t=data[dir][b.i];
+ if(!t){msg.textContent='';return}
+ const s=start(t),e=end(t);
+ if(dir==='uni')msg.textContent=b.why==='late'?'Nessuna corsa arriva in tempo: la prima arriva alle '+f(e)+'.':`Esci alle ${f(s)} e arrivi alle ${f(e)}, ${target-e?dur(target-e)+' prima':'giusto in tempo'}.`;
+ else msg.textContent=b.why==='none'?'Dopo quell\'ora non ci sono più corse.':`Il primo bus è alle ${f(s)}${s-target?', aspetti '+dur(s-target):''}. A casa ${t.ap?'verso le ':'alle '}${f(e)}.`;
+}
+
+const editRow=(t,i)=>`<li class="er" data-i="${i}"><label for="e-${dir}-${i}-tag">Etichetta<input data-f="tag" id="e-${dir}-${i}-tag" value="${esc(t.tag)}"></label>${t.n.map((x,j)=>`<label for="e-${dir}-${i}-${j}-t">${NM[x.k]}${x.l!=null?' (linea e ora)':''}<span>${x.l!=null?`<input class="ln" data-j="${j}" data-f="l" id="e-${dir}-${i}-${j}-l" value="${esc(x.l)}" aria-label="Linea ${NM[x.k]}">`:''}<input type="time" data-j="${j}" data-f="t" id="e-${dir}-${i}-${j}-t" value="${hh(x.t)}"></span></label>`).join('')}<button class="del" data-del="${i}">Elimina corsa</button></li>`;
+
+function list(){
+ const L=data[dir],now=nowM(),box=$('#rows'),tom=best().why==='tomorrow';
+ $('#edit').textContent=edit?'Fine':'Modifica';
+ $('#note').hidden=dir!=='casa'||edit;
+ $('#add').hidden=!edit;$('#restore').hidden=!edit;
+ if(edit){box.innerHTML=L.map(editRow).join('');return}
+ box.innerHTML=L.map((t,i)=>{
+  const s=start(t),e=end(t);
+  const legs=t.n.filter(x=>x.l!=null).map(x=>`<span class="lb ${x.k}" title="${NM[x.k]}">${esc(x.l)}</span> ${f(m(x.t))}${altTxt(x,alt(x))}`).join(' &nbsp;');
+  return `<li><button class="row${i===cur?' on':''}${s<now&&!tom?' past':''}" data-i="${i}"><span class="st num">${f(s)}</span><span class="mid"><span class="to">&rarr; ${t.ap?'circa ':''}${f(e)}</span><span class="legs">${legs}</span></span><span class="rt">${t.tag?`<span class="tg ${TC[t.tag]||''}">${esc(t.tag)}</span>`:''}<small>${dur(e-s)}</small></span></button></li>`;
+ }).join('');
+}
+
+function render(){
+ autoDir();
+ $('#clock').textContent=f(nowM())+(sim!=null?' prova':'');
+ for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',String(b.dataset.d===dir));
+ hero();plan();list();
+}
+
+document.querySelector('.seg').addEventListener('click',ev=>{
+ const b=ev.target.closest('button');if(!b)return;
+ dir=b.dataset.d;manual=true;sel=null;target=null;$('#target').value='';render();
+});
+$('#hero').addEventListener('click',ev=>{
+ const b=ev.target.closest('button');if(!b)return;
+ if(b.id==='prev')sel=Math.max(0,cur-1);
+ else if(b.id==='next')sel=Math.min(data[dir].length-1,cur+1);
+ render();
+});
+$('#target').addEventListener('input',ev=>{target=ev.target.value?m(ev.target.value):null;sel=null;render()});
+$('#clr').addEventListener('click',()=>{target=null;sel=null;$('#target').value='';render()});
+$('#rows').addEventListener('click',ev=>{
+ const d=ev.target.closest('[data-del]');
+ if(d){data[dir].splice(+d.dataset.del,1);save();sel=null;list();hero();return}
+ const r=ev.target.closest('.row');
+ if(r){sel=+r.dataset.i;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}}
+});
+$('#rows').addEventListener('input',ev=>{
+ const el=ev.target,r=el.closest('.er');if(!r)return;
+ const t=data[dir][+r.dataset.i];if(!t)return;
+ if(el.dataset.f==='tag')t.tag=el.value;
+ else{const x=t.n[+el.dataset.j];if(el.dataset.f==='l')x.l=el.value;else if(el.value)x.t=el.value.replace(/^0(\d)/,'$1')}
+ save();hero();
+});
+$('#edit').addEventListener('click',()=>{edit=!edit;if(!edit){sortAll();save()}sel=null;render()});
+$('#add').addEventListener('click',()=>{
+ const L=data[dir];
+ L.push(L.length?JSON.parse(JSON.stringify(L[L.length-1])):mk[dir](dir==='uni'?["","8:00","6","8:40","10A","9:20","10:20"]:["","15:00","10","15:00","6","16:30"]));
+ save();list();
+ const last=$('#rows').lastElementChild;if(last)last.querySelector('input[type=time]')?.focus();
+});
+$('#restore').addEventListener('click',ev=>{
+ const b=ev.currentTarget;
+ if(armed){clearTimeout(armed);armed=null;data=fresh();save();b.textContent='Ripristina orari dello shortcut';sel=null;render();return}
+ b.textContent='Tocca di nuovo per confermare';
+ armed=setTimeout(()=>{armed=null;b.textContent='Ripristina orari dello shortcut'},4000);
+});
+
+render();
+const tick=setInterval(()=>{if(edit)hero();else render()},30000);
+}
+</script>
+</body>
+</html>
